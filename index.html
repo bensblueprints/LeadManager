@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Manager — LeadRipper Desktop</title>
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --border: #1e1e2e; --text: #e4e4e7;
+    --dim: #71717a; --accent: #6366f1; --green: #22c55e; --red: #ef4444;
+    --orange: #f97316; --blue: #3b82f6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .topbar h1 { font-size: 1.1rem; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .topbar .stats { display: flex; gap: 1.5rem; font-size: 0.8rem; color: var(--dim); }
+  .topbar .stats span { font-family: 'Consolas', monospace; }
+  .topbar .stats .num { color: var(--green); font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; height: calc(100vh - 49px); }
+
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
+  .sidebar h3 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dim); margin-bottom: 0.25rem; }
+  .sidebar label { display: block; font-size: 0.75rem; color: var(--dim); margin-bottom: 0.25rem; }
+  .sidebar input, .sidebar select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+  .sidebar input:focus, .sidebar select:focus { outline: none; border-color: var(--accent); }
+
+  .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #4f46e5; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { background: #16a34a; }
+  .btn-orange { background: var(--orange); color: white; }
+  .btn-orange:hover { background: #ea580c; }
+  .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.7rem; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--dim); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--text); }
+
+  .main { overflow-y: auto; padding: 1rem; }
+
+  .connect-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: 1rem; display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
+  .connect-bar .field { display: flex; flex-direction: column; gap: 0.25rem; }
+  .connect-bar label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .connect-bar input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-family: 'Consolas', monospace; }
+  .connect-bar input:focus { outline: none; border-color: var(--accent); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 0.3rem; }
+  .status-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.red { background: var(--red); }
+  .status-dot.orange { background: var(--orange); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  thead th { background: var(--surface); position: sticky; top: 0; padding: 0.5rem 0.6rem; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dim); border-bottom: 1px solid var(--border); }
+  tbody td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tbody tr:hover { background: rgba(99, 102, 241, 0.05); }
+  tbody tr.selected { background: rgba(99, 102, 241, 0.1); }
+
+  .check { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+  .tag { display: inline-block; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.65rem; font-weight: 600; }
+  .tag-green { background: rgba(34,197,94,0.15); color: var(--green); }
+  .tag-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .tag-blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .tag-orange { background: rgba(249,115,22,0.15); color: var(--orange); }
+
+  .pagination { display: flex; gap: 0.5rem; align-items: center; justify-content: center; padding: 1rem; color: var(--dim); font-size: 0.8rem; }
+
+  .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 0.75rem 1.25rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; z-index: 1000; animation: slideUp 0.3s ease; }
+  .toast-success { background: var(--green); color: white; }
+  .toast-error { background: var(--red); color: white; }
+  .toast-info { background: var(--blue); color: white; }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 200; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; width: 90%; max-width: 500px; }
+  .modal h2 { font-size: 1rem; margin-bottom: 1rem; }
+
+  .sync-progress { background: var(--bg); border-radius: 4px; overflow: hidden; height: 6px; margin: 0.5rem 0; }
+  .sync-progress-bar { height: 100%; background: var(--green); transition: width 0.3s; }
+
+  .empty { text-align: center; padding: 3rem; color: var(--dim); }
+  .empty .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+
+  #ghl-section { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
+  #ghl-section h3 { font-size: 0.8rem; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Lead Manager</h1>
+  <div class="stats">
+    <div><span class="num" id="stat-total">0</span> total</div>
+    <div><span class="num" id="stat-phone">0</span> with phone</div>
+    <div><span class="num" id="stat-selected">0</span> selected</div>
+    <div id="connection-status"><span class="status-dot red"></span> Not connected</div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div>
+      <h3>LeadRipper Connection</h3>
+      <label>API URL</label>
+      <input id="api-url" value="https://leadripper.com" placeholder="https://leadripper.com">
+      <label style="margin-top:0.5rem;">Email</label>
+      <input id="lr-email" value="ben@advancedmarketing.co">
+      <label style="margin-top:0.5rem;">Password</label>
+      <input id="lr-password" type="password" value="Admin123!">
+      <button class="btn btn-primary" style="width:100%;margin-top:0.5rem;" onclick="connectLeadRipper()">Connect &amp; Load All</button>
+      <button class="btn btn-outline" style="width:100%;margin-top:0.4rem;" onclick="fetchNewLeads()" id="fetch-new-btn" disabled>Fetch New Leads Only</button>
+      <div id="last-fetch" style="font-size:0.65rem;color:var(--dim);margin-top:0.25rem;"></div>
+    </div>
+
+    <div id="ghl-section">
+      <h3>GoHighLevel Sync</h3>
+      <label>API Key</label>
+      <input id="ghl-api-key" placeholder="pit-xxxxxxxx-xxxx-xxxx...">
+      <label style="margin-top:0.5rem;">Location ID</label>
+      <input id="ghl-location-id" placeholder="xxxxxxxxxxxxxxxxxxxx">
+      <div style="display:flex;gap:0.4rem;margin-top:0.5rem;">
+        <button class="btn btn-primary" style="flex:1;" onclick="saveGHLCredentials()">Save</button>
+        <button class="btn btn-outline" style="flex:1;" onclick="newGHLCredentials()">New Credentials</button>
+      </div>
+      <div id="ghl-saved-status" style="font-size:0.65rem;color:var(--green);margin-top:0.25rem;display:none;">✓ Credentials saved</div>
+      <button class="btn btn-green" style="width:100%;margin-top:0.5rem;" onclick="syncSelectedToGHL()" id="ghl-sync-btn" disabled>Sync Selected to GHL</button>
+      <button class="btn btn-orange" style="width:100%;margin-top:0.4rem;" onclick="syncAllToGHL()" id="ghl-sync-all-btn" disabled>Sync All to GHL</button>
+      <div id="ghl-status" style="font-size:0.7rem;color:var(--dim);margin-top:0.3rem;"></div>
+    </div>
+
+    <div>
+      <h3>Filters</h3>
+      <label>Search</label>
+      <input id="filter-search" placeholder="Business name, phone..." oninput="debounceFilter()">
+      <label style="margin-top:0.5rem;">Industry</label>
+      <select id="filter-industry" onchange="applyFilters()"><option value="">All Industries</option></select>
+      <label style="margin-top:0.5rem;">State</label>
+      <select id="filter-state" onchange="applyFilters()"><option value="">All States</option></select>
+      <label style="margin-top:0.5rem;">Has Phone</label>
+      <select id="filter-phone" onchange="applyFilters()">
+        <option value="">Any</option><option value="yes">Yes</option><option value="no">No</option>
+      </select>
+      <label style="margin-top:0.5rem;">Has Website</label>
+      <select id="filter-website" onchange="applyFilters()">
+        <option value="">Any</option><option value="yes">Yes</option><option value="no">No</option>
+      </select>
+      <label style="margin-top:0.5rem;">GHL Synced</label>
+      <select id="filter-synced" onchange="applyFilters()">
+        <option value="">Any</option><option value="true">Synced</option><option value="false">Not Synced</option>
+      </select>
+      <label style="margin-top:0.5rem;">Platform</label>
+      <select id="filter-platform" onchange="applyFilters()">
+        <option value="">All</option><option value="no-website">No Website</option><option value="target">Target (Wix, GoDaddy...)</option>
+        <option value="wordpress">WordPress</option><option value="wix">Wix</option><option value="squarespace">Squarespace</option>
+        <option value="godaddy">GoDaddy</option><option value="shopify">Shopify</option>
+      </select>
+    </div>
+
+    <div>
+      <h3>Actions</h3>
+      <button class="btn btn-outline" style="width:100%;margin-bottom:0.5rem;" onclick="exportCSV()">Export CSV</button>
+      <button class="btn btn-outline" style="width:100%;margin-bottom:0.5rem;" onclick="exportJSON()">Export JSON</button>
+      <button class="btn btn-outline" style="width:100%;" onclick="importCSV()">Import CSV</button>
+      <input type="file" id="csv-file-input" accept=".csv,.json" style="display:none;" onchange="handleFileImport(event)">
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="leads-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" class="check" onchange="toggleSelectAll(this)"></th>
+            <th>Business</th>
+            <th>Phone</th>
+            <th>City</th>
+            <th>State</th>
+            <th>Industry</th>
+            <th>Website</th>
+            <th>Rating</th>
+            <th>Platform</th>
+            <th>GHL</th>
+          </tr>
+        </thead>
+        <tbody id="leads-body">
+          <tr><td colspan="10" class="empty"><div class="icon">📋</div>Connect to LeadRipper or import a CSV to get started</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- Sync Modal -->
+<div class="modal-overlay" id="sync-modal">
+  <div class="modal">
+    <h2>Syncing to GoHighLevel</h2>
+    <p id="sync-text" style="font-size:0.85rem;color:var(--dim);margin-bottom:0.5rem;">Syncing 0/0 leads...</p>
+    <div class="sync-progress"><div class="sync-progress-bar" id="sync-bar" style="width:0%"></div></div>
+    <p id="sync-detail" style="font-size:0.75rem;color:var(--dim);margin-top:0.5rem;"></p>
+    <div style="text-align:right;margin-top:1rem;">
+      <button class="btn btn-outline btn-sm" onclick="cancelSync()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+let token = null;
+let allLeads = [];
+let filteredLeads = [];
+let selectedIds = new Set();
+let currentPage = 1;
+const PAGE_SIZE = 100;
+let syncCancelled = false;
+let filterTimer = null;
+let apiBase = '';
+let lastFetchTime = null; // ISO string of last successful fetch
+let syncedPhones = new Set(); // phones already synced to GHL (persisted in localStorage)
+
+// ─── Connection ───
+async function connectLeadRipper() {
+  apiBase = document.getElementById('api-url').value.replace(/\/$/, '');
+  const email = document.getElementById('lr-email').value;
+  const password = document.getElementById('lr-password').value;
+
+  try {
+    const resp = await fetch(apiBase + '/.netlify/functions/auth-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.token) throw new Error(data.error || 'Login failed');
+
+    token = data.token;
+    document.getElementById('connection-status').innerHTML = '<span class="status-dot green"></span> Connected as ' + data.user.name;
+    document.getElementById('fetch-new-btn').disabled = false;
+    document.getElementById('ghl-sync-all-btn').disabled = false;
+    showToast('Connected to LeadRipper', 'success');
+    await loadAllLeads();
+  } catch(e) {
+    showToast('Connection failed: ' + e.message, 'error');
+  }
+}
+
+async function loadAllLeads() {
+  if (!token) return;
+  showToast('Loading leads...', 'info');
+
+  allLeads = [];
+  let offset = 0;
+  const limit = 500;
+  let hasMore = true;
+
+  while (hasMore) {
+    const params = new URLSearchParams({ limit, offset });
+    const resp = await fetch(apiBase + '/.netlify/functions/get-leads?' + params, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await resp.json();
+    if (data.leads && data.leads.length > 0) {
+      allLeads.push(...data.leads);
+      offset += limit;
+      document.getElementById('stat-total').textContent = allLeads.length;
+      if (data.leads.length < limit) hasMore = false;
+    } else {
+      hasMore = false;
+    }
+  }
+
+  lastFetchTime = new Date().toISOString();
+  localStorage.setItem('lead-manager-last-fetch', lastFetchTime);
+  document.getElementById('stat-total').textContent = allLeads.length;
+  document.getElementById('stat-phone').textContent = allLeads.filter(l => l.phone).length;
+  document.getElementById('last-fetch').textContent = 'Last full fetch: ' + new Date(lastFetchTime).toLocaleString();
+  populateFilterOptions();
+  applyFilters();
+  showToast(allLeads.length + ' leads loaded', 'success');
+}
+
+async function fetchNewLeads() {
+  if (!token) { showToast('Connect to LeadRipper first', 'error'); return; }
+
+  // Use the latest created_at from existing leads as the cutoff
+  let since = null;
+  if (allLeads.length > 0) {
+    const dates = allLeads.map(l => l.created_at).filter(Boolean).sort();
+    since = dates[dates.length - 1]; // most recent
+  } else if (lastFetchTime) {
+    since = lastFetchTime;
+  }
+
+  showToast('Fetching new leads' + (since ? ' since ' + new Date(since).toLocaleDateString() : '') + '...', 'info');
+
+  const existingIds = new Set(allLeads.map(l => l.id));
+  let newCount = 0;
+  let offset = 0;
+  const limit = 500;
+  let hasMore = true;
+
+  while (hasMore) {
+    const params = new URLSearchParams({ limit, offset });
+    // The API doesn't have a "since" filter, so we fetch all and dedupe client-side
+    const resp = await fetch(apiBase + '/.netlify/functions/get-leads?' + params, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await resp.json();
+    if (data.leads && data.leads.length > 0) {
+      for (const lead of data.leads) {
+        if (!existingIds.has(lead.id)) {
+          allLeads.push(lead);
+          existingIds.add(lead.id);
+          newCount++;
+        }
+      }
+      offset += limit;
+      if (data.leads.length < limit) hasMore = false;
+    } else {
+      hasMore = false;
+    }
+  }
+
+  lastFetchTime = new Date().toISOString();
+  localStorage.setItem('lead-manager-last-fetch', lastFetchTime);
+  document.getElementById('stat-total').textContent = allLeads.length;
+  document.getElementById('stat-phone').textContent = allLeads.filter(l => l.phone).length;
+  document.getElementById('last-fetch').textContent = 'Last fetch: ' + new Date(lastFetchTime).toLocaleString();
+  populateFilterOptions();
+  applyFilters();
+  showToast(newCount + ' new leads added (' + allLeads.length + ' total)', newCount > 0 ? 'success' : 'info');
+}
+
+function populateFilterOptions() {
+  const industries = [...new Set(allLeads.map(l => l.industry).filter(Boolean))].sort();
+  const states = [...new Set(allLeads.map(l => l.state).filter(Boolean))].sort();
+
+  const indSel = document.getElementById('filter-industry');
+  indSel.innerHTML = '<option value="">All Industries (' + industries.length + ')</option>';
+  industries.forEach(i => { const o = document.createElement('option'); o.value = i; o.textContent = i; indSel.appendChild(o); });
+
+  const stSel = document.getElementById('filter-state');
+  stSel.innerHTML = '<option value="">All States (' + states.length + ')</option>';
+  states.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; stSel.appendChild(o); });
+}
+
+// ─── Filtering ───
+function debounceFilter() {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(applyFilters, 300);
+}
+
+function applyFilters() {
+  const search = document.getElementById('filter-search').value.toLowerCase();
+  const industry = document.getElementById('filter-industry').value;
+  const state = document.getElementById('filter-state').value;
+  const phone = document.getElementById('filter-phone').value;
+  const website = document.getElementById('filter-website').value;
+  const synced = document.getElementById('filter-synced').value;
+  const platform = document.getElementById('filter-platform').value;
+
+  filteredLeads = allLeads.filter(l => {
+    if (search && !((l.business_name||'').toLowerCase().includes(search) || (l.phone||'').includes(search) || (l.city||'').toLowerCase().includes(search) || (l.email||'').toLowerCase().includes(search))) return false;
+    if (industry && l.industry !== industry) return false;
+    if (state && (l.state||'').toUpperCase() !== state.toUpperCase()) return false;
+    if (phone === 'yes' && !l.phone) return false;
+    if (phone === 'no' && l.phone) return false;
+    if (website === 'yes' && !l.website) return false;
+    if (website === 'no' && l.website) return false;
+    if (synced === 'true' && !l.ghl_synced) return false;
+    if (synced === 'false' && l.ghl_synced) return false;
+    if (platform === 'no-website' && l.website) return false;
+    if (platform === 'target' && !['wix','godaddy','godaddy airo','squarespace','weebly'].includes((l.website_platform||'').toLowerCase())) return false;
+    if (platform && !['','no-website','target'].includes(platform) && (l.website_platform||'').toLowerCase() !== platform.toLowerCase()) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  renderTable();
+}
+
+// ─── Table Rendering ───
+function renderTable() {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageLeads = filteredLeads.slice(start, start + PAGE_SIZE);
+  const tbody = document.getElementById('leads-body');
+
+  if (pageLeads.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" class="empty"><div class="icon">🔍</div>No leads match your filters</td></tr>';
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = pageLeads.map(l => {
+    const checked = selectedIds.has(l.id) ? 'checked' : '';
+    const sel = selectedIds.has(l.id) ? 'selected' : '';
+    const phoneTag = l.phone ? '<span class="tag tag-green">✓</span>' : '<span class="tag tag-red">✗</span>';
+    const ghlTag = l.ghl_synced ? '<span class="tag tag-blue">Synced</span>' : '<span class="tag tag-orange">—</span>';
+    const platformTag = l.website_platform ? '<span class="tag tag-blue">' + l.website_platform + '</span>' : '';
+    const websiteShort = l.website ? l.website.replace(/^https?:\/\/(www\.)?/, '').substring(0, 25) : '';
+
+    return '<tr class="' + sel + '">' +
+      '<td><input type="checkbox" class="check" ' + checked + ' onchange="toggleSelect(' + l.id + ', this)"></td>' +
+      '<td title="' + (l.business_name||'').replace(/"/g,'&quot;') + '">' + (l.business_name||'—') + '</td>' +
+      '<td>' + (l.phone || '') + '</td>' +
+      '<td>' + (l.city || '') + '</td>' +
+      '<td>' + (l.state || '') + '</td>' +
+      '<td>' + (l.industry || '') + '</td>' +
+      '<td title="' + (l.website||'') + '">' + websiteShort + '</td>' +
+      '<td>' + (l.rating || '') + '</td>' +
+      '<td>' + platformTag + '</td>' +
+      '<td>' + ghlTag + '</td>' +
+    '</tr>';
+  }).join('');
+
+  // Pagination
+  const totalPages = Math.ceil(filteredLeads.length / PAGE_SIZE);
+  let pagHtml = '<span>' + filteredLeads.length + ' leads</span>';
+  if (totalPages > 1) {
+    pagHtml += ' <button class="btn btn-outline btn-sm" onclick="goPage(' + (currentPage-1) + ')" ' + (currentPage===1?'disabled':'') + '>←</button>';
+    pagHtml += ' <span>Page ' + currentPage + ' / ' + totalPages + '</span>';
+    pagHtml += ' <button class="btn btn-outline btn-sm" onclick="goPage(' + (currentPage+1) + ')" ' + (currentPage===totalPages?'disabled':'') + '>→</button>';
+  }
+  document.getElementById('pagination').innerHTML = pagHtml;
+  document.getElementById('stat-selected').textContent = selectedIds.size;
+  document.getElementById('ghl-sync-btn').disabled = selectedIds.size === 0;
+}
+
+function goPage(p) { currentPage = p; renderTable(); }
+
+function toggleSelect(id, el) {
+  if (el.checked) selectedIds.add(id);
+  else selectedIds.delete(id);
+  document.getElementById('stat-selected').textContent = selectedIds.size;
+  document.getElementById('ghl-sync-btn').disabled = selectedIds.size === 0;
+}
+
+function toggleSelectAll(el) {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageLeads = filteredLeads.slice(start, start + PAGE_SIZE);
+  if (el.checked) {
+    pageLeads.forEach(l => selectedIds.add(l.id));
+  } else {
+    pageLeads.forEach(l => selectedIds.delete(l.id));
+  }
+  renderTable();
+}
+
+// ─── GHL Sync ───
+async function syncSelectedToGHL() {
+  const apiKey = document.getElementById('ghl-api-key').value.trim();
+  const locationId = document.getElementById('ghl-location-id').value.trim();
+  if (!apiKey || !locationId) { showToast('Enter GHL API Key and Location ID', 'error'); return; }
+  if (selectedIds.size === 0) { showToast('Select leads to sync', 'error'); return; }
+
+  const leadsToSync = allLeads.filter(l => selectedIds.has(l.id) && l.phone);
+  if (leadsToSync.length === 0) { showToast('No selected leads have phone numbers', 'error'); return; }
+
+  syncCancelled = false;
+  document.getElementById('sync-modal').classList.add('active');
+
+  await doGHLSync(leadsToSync, apiKey, locationId);
+}
+
+// Sync ALL leads with phone numbers (creates new, updates existing)
+async function syncAllToGHL() {
+  const apiKey = document.getElementById('ghl-api-key').value.trim();
+  const locationId = document.getElementById('ghl-location-id').value.trim();
+  if (!apiKey || !locationId) { showToast('Enter GHL API Key and Location ID', 'error'); return; }
+
+  const leadsToSync = allLeads.filter(l => l.phone);
+  if (leadsToSync.length === 0) { showToast('No leads with phone numbers', 'error'); return; }
+
+  if (!confirm('Sync ' + leadsToSync.length + ' leads to GHL? Existing contacts will be updated with new data.')) return;
+  await doGHLSync(leadsToSync, apiKey, locationId);
+}
+
+async function doGHLSync(leadsToSync, apiKey, locationId) {
+  syncCancelled = false;
+  document.getElementById('sync-modal').classList.add('active');
+
+  let synced = 0, updated = 0, errors = 0, skipped = 0;
+  for (let i = 0; i < leadsToSync.length; i++) {
+    if (syncCancelled) break;
+    const lead = leadsToSync[i];
+
+    document.getElementById('sync-text').textContent = 'Syncing ' + (i+1) + '/' + leadsToSync.length + '...';
+    document.getElementById('sync-bar').style.width = ((i+1) / leadsToSync.length * 100) + '%';
+    document.getElementById('sync-detail').textContent = lead.business_name;
+
+    // Skip if we already synced this phone number
+    if (syncedPhones.has(lead.phone)) {
+      skipped++;
+      continue;
+    }
+
+    const tags = ['leadripper'];
+    if (lead.industry) tags.push(lead.industry.toLowerCase().replace(/\s+/g, '-'));
+    if (lead.website) tags.push('has-website');
+    else tags.push('no-website');
+    if (lead.website_platform) tags.push('platform-' + lead.website_platform.toLowerCase());
+
+    const nameParts = (lead.contact_name || lead.business_name || 'Business Owner').split(' ');
+    const contactData = {
+      locationId,
+      firstName: nameParts[0] || 'Business',
+      lastName: nameParts.slice(1).join(' ') || 'Owner',
+      companyName: lead.business_name || '',
+      phone: lead.phone,
+      address1: lead.address || '',
+      city: lead.city || '',
+      state: lead.state || '',
+      website: lead.website || '',
+      source: 'LeadRipper',
+      tags
+    };
+    if (lead.email && lead.email.includes('@')) contactData.email = lead.email;
+
+    try {
+      // Look up if contact already exists by phone
+      const lookupResp = await fetch('https://services.leadconnectorhq.com/contacts/lookup?locationId=' + locationId + '&phone=' + encodeURIComponent(lead.phone), {
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Version': '2021-07-28' }
+      });
+
+      let existingId = null;
+      if (lookupResp.ok) {
+        const lookupData = await lookupResp.json();
+        if (lookupData.contacts && lookupData.contacts.length > 0) {
+          existingId = lookupData.contacts[0].id;
+        }
+      }
+
+      let resp, data;
+      if (existingId) {
+        // UPDATE existing contact with any new data
+        resp = await fetch('https://services.leadconnectorhq.com/contacts/' + existingId, {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Version': '2021-07-28' },
+          body: JSON.stringify(contactData)
+        });
+        data = await resp.json();
+        if (resp.ok) {
+          updated++;
+          lead.ghl_synced = true;
+          syncedPhones.add(lead.phone);
+        } else {
+          errors++;
+          console.error('GHL update error:', data);
+        }
+      } else {
+        // CREATE new contact
+        resp = await fetch('https://services.leadconnectorhq.com/contacts/', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Version': '2021-07-28' },
+          body: JSON.stringify(contactData)
+        });
+        data = await resp.json();
+        if (resp.ok) {
+          synced++;
+          lead.ghl_synced = true;
+          syncedPhones.add(lead.phone);
+        } else if (resp.status === 422 || (data.message && data.message.includes('duplicate'))) {
+          updated++; // treat as already exists
+          lead.ghl_synced = true;
+          syncedPhones.add(lead.phone);
+        } else {
+          errors++;
+          console.error('GHL error:', data);
+        }
+      }
+      saveSyncedPhones();
+    } catch(e) {
+      errors++;
+      console.error('GHL sync error:', e);
+    }
+
+    // Rate limit: 2 per second
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  document.getElementById('sync-modal').classList.remove('active');
+  const msg = synced + ' new, ' + updated + ' updated, ' + skipped + ' skipped, ' + errors + ' errors';
+  showToast('GHL Sync: ' + msg, (synced > 0 || updated > 0) ? 'success' : 'info');
+  document.getElementById('ghl-status').textContent = 'Last sync: ' + msg;
+  renderTable();
+}
+
+function saveSyncedPhones() {
+  // Save synced phones to localStorage (persist across sessions)
+  const arr = [...syncedPhones];
+  // Only keep last 50k to avoid localStorage limits
+  localStorage.setItem('lead-manager-synced-phones', JSON.stringify(arr.slice(-50000)));
+}
+
+function cancelSync() { syncCancelled = true; }
+
+function saveGHLCredentials() {
+  const apiKey = document.getElementById('ghl-api-key').value.trim();
+  const locationId = document.getElementById('ghl-location-id').value.trim();
+  if (!apiKey || !locationId) { showToast('Enter both API Key and Location ID', 'error'); return; }
+  saveSettings();
+  const status = document.getElementById('ghl-saved-status');
+  status.style.display = 'block';
+  showToast('GHL credentials saved', 'success');
+  setTimeout(() => { status.style.display = 'none'; }, 3000);
+}
+
+function newGHLCredentials() {
+  document.getElementById('ghl-api-key').value = '';
+  document.getElementById('ghl-location-id').value = '';
+  document.getElementById('ghl-saved-status').style.display = 'none';
+  saveSettings();
+  showToast('Credentials cleared — enter new ones', 'info');
+}
+
+// ─── Export ───
+function exportCSV() {
+  const data = filteredLeads.length > 0 ? filteredLeads : allLeads;
+  if (data.length === 0) { showToast('No leads to export', 'error'); return; }
+
+  const headers = ['business_name','phone','email','address','city','state','industry','website','rating','reviews','website_platform','contact_name'];
+  let csv = headers.join(',') + '\n';
+  data.forEach(l => {
+    csv += headers.map(h => '"' + ((l[h]||'')+'').replace(/"/g,'""') + '"').join(',') + '\n';
+  });
+
+  downloadFile('leads-export-' + new Date().toISOString().slice(0,10) + '.csv', csv, 'text/csv');
+  showToast(data.length + ' leads exported', 'success');
+}
+
+function exportJSON() {
+  const data = filteredLeads.length > 0 ? filteredLeads : allLeads;
+  if (data.length === 0) { showToast('No leads to export', 'error'); return; }
+  downloadFile('leads-export-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(data, null, 2), 'application/json');
+  showToast(data.length + ' leads exported', 'success');
+}
+
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─── Import ───
+function importCSV() { document.getElementById('csv-file-input').click(); }
+
+function handleFileImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const text = ev.target.result;
+    if (file.name.endsWith('.json')) {
+      try {
+        const data = JSON.parse(text);
+        allLeads = Array.isArray(data) ? data : [data];
+      } catch(e) { showToast('Invalid JSON', 'error'); return; }
+    } else {
+      // Parse CSV
+      const lines = text.split('\n').filter(l => l.trim());
+      if (lines.length < 2) { showToast('Empty CSV', 'error'); return; }
+      const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim());
+      allLeads = [];
+      for (let i = 1; i < lines.length; i++) {
+        const vals = lines[i].match(/(".*?"|[^,]+)/g) || [];
+        const lead = { id: i };
+        headers.forEach((h, idx) => { lead[h] = (vals[idx] || '').replace(/^"|"$/g, '').replace(/""/g, '"'); });
+        allLeads.push(lead);
+      }
+    }
+    document.getElementById('stat-total').textContent = allLeads.length;
+    document.getElementById('stat-phone').textContent = allLeads.filter(l => l.phone).length;
+    populateFilterOptions();
+    applyFilters();
+    showToast(allLeads.length + ' leads imported from ' + file.name, 'success');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ─── Toast ───
+function showToast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ─── Load saved settings ───
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('lead-manager-settings');
+  if (saved) {
+    try {
+      const s = JSON.parse(saved);
+      if (s.apiUrl) document.getElementById('api-url').value = s.apiUrl;
+      if (s.email) document.getElementById('lr-email').value = s.email;
+      if (s.ghlKey) document.getElementById('ghl-api-key').value = s.ghlKey;
+      if (s.ghlLocation) document.getElementById('ghl-location-id').value = s.ghlLocation;
+    } catch(e) {}
+  }
+  // Load synced phones
+  try {
+    const phones = JSON.parse(localStorage.getItem('lead-manager-synced-phones') || '[]');
+    syncedPhones = new Set(phones);
+  } catch(e) {}
+  // Load last fetch time
+  lastFetchTime = localStorage.getItem('lead-manager-last-fetch');
+  if (lastFetchTime) {
+    document.getElementById('last-fetch').textContent = 'Last fetch: ' + new Date(lastFetchTime).toLocaleString();
+  }
+});
+
+function saveSettings() {
+  localStorage.setItem('lead-manager-settings', JSON.stringify({
+    apiUrl: document.getElementById('api-url').value,
+    email: document.getElementById('lr-email').value,
+    ghlKey: document.getElementById('ghl-api-key').value,
+    ghlLocation: document.getElementById('ghl-location-id').value
+  }));
+}
+
+window.addEventListener('beforeunload', saveSettings);
+</script>
+</body>
+</html>
